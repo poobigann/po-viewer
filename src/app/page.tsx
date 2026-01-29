@@ -1,64 +1,95 @@
-import Image from "next/image";
+'use client';
+
+import { useEffect, useRef, useCallback } from 'react';
+import { usePOStore } from '@/store/poStore';
+import { POSidebar } from '@/components/POSidebar';
+import { PODetail } from '@/components/PODetail';
+import { EmptyState } from '@/components/EmptyState';
+import { PurchaseOrder } from '@/types/po';
 
 export default function Home() {
+  const { purchaseOrders, selectedPO, addPurchaseOrder, selectPurchaseOrder, clearPurchaseOrders, hasId } = usePOStore();
+  const lastPollRef = useRef<string[]>([]);
+
+  const pollForPOs = useCallback(async () => {
+    try {
+      const response = await fetch('/api/po');
+      const result = await response.json();
+      
+      if (result.success && result.data) {
+        // Process new POs that we haven't seen yet
+        result.data.forEach((item: { id: string; data: PurchaseOrder; received_at: string }) => {
+          if (!hasId(item.id)) {
+            const po: PurchaseOrder = {
+              ...item.data,
+              id: item.id,
+              received_at: item.received_at,
+            };
+            addPurchaseOrder(po, item.id);
+          }
+        });
+      }
+    } catch (error) {
+      console.error('Error polling for POs:', error);
+    }
+  }, [addPurchaseOrder, hasId]);
+
+  useEffect(() => {
+    // Poll every 2 seconds
+    const interval = setInterval(pollForPOs, 2000);
+    pollForPOs(); // Initial poll
+    
+    return () => clearInterval(interval);
+  }, [pollForPOs]);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="min-h-screen flex flex-col">
+      {/* Header */}
+      <header className="border-b border-[var(--border-color)] bg-[var(--bg-secondary)]/50 backdrop-blur-sm sticky top-0 z-50">
+        <div className="max-w-[1800px] mx-auto px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[var(--accent-cyan)] to-[var(--accent-blue)] flex items-center justify-center">
+                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              </div>
+              <div>
+                <h1 className="text-xl font-bold gradient-text">PO Viewer</h1>
+                <p className="text-xs text-[var(--text-muted)]">Purchase Order Management</p>
+              </div>
+            </div>
+            
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <span className="status-dot status-active"></span>
+                <span className="text-sm text-[var(--text-secondary)]">Listening on /api/po</span>
+              </div>
+            </div>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 flex flex-col lg:flex-row max-w-[1800px] mx-auto w-full">
+        {/* Sidebar */}
+        <aside className="border-r border-[var(--border-color)] bg-[var(--bg-secondary)]/30">
+          <POSidebar
+            purchaseOrders={purchaseOrders}
+            selectedPO={selectedPO}
+            onSelectPO={selectPurchaseOrder}
+            onClear={clearPurchaseOrders}
+          />
+        </aside>
+
+        {/* Detail View */}
+        <section className="flex-1 p-6 overflow-y-auto">
+          {selectedPO ? (
+            <PODetail po={selectedPO} />
+          ) : (
+            <EmptyState />
+          )}
+        </section>
       </main>
     </div>
   );
